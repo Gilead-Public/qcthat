@@ -17,4 +17,4 @@ TallyCoverage(objCoverage)
 ## Value
 
 A data frame as returned by
-[`covr::tally_coverage()`](http://covr.r-lib.org/reference/tally_coverage.md).
+[`covr::tally_coverage()`](https://covr.r-lib.org/reference/tally_coverage.html).

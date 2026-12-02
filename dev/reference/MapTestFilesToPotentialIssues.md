@@ -38,7 +38,7 @@ MapTestFilesToPotentialIssues(
 
   (`length-1 logical`) Whether to augment potential issues with
   source-line coverage. When `TRUE`,
-  [`covr::environment_coverage()`](http://covr.r-lib.org/reference/environment_coverage.md)
+  [`covr::environment_coverage()`](https://covr.r-lib.org/reference/environment_coverage.html)
   is used to discover issues from commits that touched source code
   exercised by each test. Requires `covr` to be installed. Defaults to
   `FALSE`.

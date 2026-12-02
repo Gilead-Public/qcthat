@@ -34,7 +34,7 @@ GetSessionInfo()
 #>  collate  C
 #>  ctype    C.UTF-8
 #>  tz       UTC
-#>  date     2026-11-02
+#>  date     2026-12-02
 #>  pandoc   3.8.3 @ /opt/hostedtoolcache/pandoc/3.8.3/x64/ (via rmarkdown)
 #>  quarto   1.11.9 @ /usr/local/bin/quarto
 #> 
@@ -57,13 +57,13 @@ GetSessionInfo()
 #>  cluster       2.1.8.3 2026-07-30 [3] CRAN (R 4.6.2)
 #>  codetools     0.2-20  2024-03-31 [3] CRAN (R 4.6.2)
 #>  compiler      4.6.2   2026-10-29 [3] local
-#>  covr          3.6.5   2025-11-09 [1] RSPM
+#>  covr          4.1.0   2026-12-01 [1] RSPM
 #>  crayon        1.5.3   2024-06-20 [1] RSPM
 #>  credentials   2.0.3   2025-09-12 [1] RSPM
-#>  curl          8.1.0   2026-10-14 [1] RSPM
+#>  curl          8.2.0   2026-11-23 [1] RSPM
 #>  datasets    * 4.6.2   2026-10-29 [3] local
 #>  desc          1.4.3   2023-12-10 [1] RSPM
-#>  diffobj       0.3.9   2026-09-11 [1] RSPM
+#>  diffobj       0.3.10  2026-11-10 [1] RSPM
 #>  digest        0.6.39  2025-11-19 [1] RSPM
 #>  downlit       0.4.5   2025-11-14 [1] RSPM
 #>  dplyr         1.2.1   2026-04-03 [1] RSPM
@@ -83,7 +83,7 @@ GetSessionInfo()
 #>  graphics    * 4.6.2   2026-10-29 [3] local
 #>  grDevices   * 4.6.2   2026-10-29 [3] local
 #>  grid          4.6.2   2026-10-29 [3] local
-#>  gsm.utils     0.4.1   2026-11-02 [1] Github (gilead-public/gsm.utils@db14e6d)
+#>  gsm.utils     0.4.1   2026-12-02 [1] Github (gilead-public/gsm.utils@db14e6d)
 #>  here          1.0.2   2025-09-15 [1] RSPM
 #>  highr         0.12    2026-03-06 [1] RSPM
 #>  htmltools     0.5.9   2025-12-04 [1] RSPM
@@ -106,20 +106,20 @@ GetSessionInfo()
 #>  mime          0.13    2025-03-17 [1] RSPM
 #>  nlme          3.1-171 2026-09-01 [3] CRAN (R 4.6.2)
 #>  nnet          7.3-21  2026-08-03 [3] CRAN (R 4.6.2)
-#>  openssl       2.4.2   2026-06-09 [1] RSPM
-#>  otel          0.2.0   2025-08-29 [1] RSPM
-#>  pak           0.11.1  2026-07-22 [1] RSPM
+#>  openssl       2.6.0   2026-11-17 [1] RSPM
+#>  otel          0.3.0   2026-11-07 [1] RSPM
+#>  pak           0.11.2  2026-11-07 [1] RSPM
 #>  parallel      4.6.2   2026-10-29 [3] local
 #>  pillar        1.11.1  2025-09-17 [1] RSPM
 #>  pkgbuild      1.4.8   2025-05-26 [1] RSPM
 #>  pkgconfig     2.0.3   2019-09-22 [1] RSPM
-#>  pkgdown       2.2.1   2026-07-07 [1] any (@2.2.1)
+#>  pkgdown       2.2.1   2026-07-07 [1] RSPM
 #>  pkgload       1.5.3   2026-06-15 [1] RSPM
 #>  praise        1.0.0   2015-08-11 [1] RSPM
-#>  processx      3.9.0   2026-04-22 [1] RSPM
+#>  processx      3.10.0  2026-11-19 [1] RSPM
 #>  ps            1.9.3   2026-04-20 [1] RSPM
 #>  purrr         1.2.2   2026-04-10 [1] RSPM
-#>  qcthat      * 1.2.0   2026-11-02 [1] local
+#>  qcthat      * 1.2.0   2026-12-02 [1] local
 #>  quarto        1.5.1   2025-09-04 [1] RSPM
 #>  R6            2.6.1   2025-02-15 [1] RSPM
 #>  ragg          1.5.2   2026-03-23 [1] RSPM
@@ -133,8 +133,8 @@ GetSessionInfo()
 #>  rrapply       1.2.8   2025-11-25 [1] RSPM
 #>  rstudioapi    0.19.0  2026-06-11 [1] RSPM
 #>  rvest         1.0.5   2025-08-29 [1] RSPM
-#>  sass          0.4.10  2025-04-11 [1] RSPM
-#>  selectr       0.8-0   2026-09-27 [1] RSPM
+#>  sass          0.5.0   2026-11-20 [1] RSPM
+#>  selectr       0.8-1   2026-11-26 [1] RSPM
 #>  sessioninfo   1.2.4   2026-06-04 [1] RSPM
 #>  spatial       7.3-19  2026-08-03 [3] CRAN (R 4.6.2)
 #>  splines       4.6.2   2026-10-29 [3] local
@@ -144,14 +144,14 @@ GetSessionInfo()
 #>  stringr       1.6.0   2025-11-04 [1] RSPM
 #>  survival      3.8-12  2026-09-09 [3] CRAN (R 4.6.2)
 #>  sys           3.4.3   2024-10-04 [1] RSPM
-#>  systemfonts   1.3.2   2026-03-05 [1] RSPM
+#>  systemfonts   1.3.4   2026-11-21 [1] RSPM
 #>  tcltk         4.6.2   2026-10-29 [3] local
 #>  testthat      3.3.2   2026-01-11 [1] RSPM
-#>  textshaping   1.0.5   2026-03-06 [1] RSPM
+#>  textshaping   1.1.0   2026-11-20 [1] RSPM
 #>  tibble        3.3.1   2026-01-11 [1] RSPM
 #>  tidyr         1.3.2   2025-12-19 [1] RSPM
 #>  tidyselect    1.2.1   2024-03-11 [1] RSPM
-#>  tinytex       0.61    2026-09-17 [1] RSPM
+#>  tinytex       0.62    2026-11-25 [1] RSPM
 #>  tools         4.6.2   2026-10-29 [3] local
 #>  usethis       3.2.2   2026-09-10 [1] RSPM
 #>  utf8          1.2.6   2025-06-08 [1] RSPM
@@ -160,7 +160,7 @@ GetSessionInfo()
 #>  waldo         0.6.2   2025-07-11 [1] RSPM
 #>  whisker       0.4.1   2022-12-05 [1] RSPM
 #>  withr         3.0.3   2026-06-19 [1] RSPM
-#>  xfun          0.62    2026-10-16 [1] RSPM
+#>  xfun          0.63    2026-11-30 [1] RSPM
 #>  xml2          1.6.0   2026-06-22 [1] RSPM
 #>  yaml          2.3.12  2025-12-10 [1] RSPM
 #>  zip           3.0.2   2026-08-04 [1] RSPM
