@@ -2,8 +2,11 @@ name: Resolve test data target
 description: >
   Decides which gsm test data the reports should run against: a PR's bundle
   (built by testdata-pr.yaml for PRs into dev/main) or, for a release, the
-  published build recording the release commit. Doesn't check whether the
-  repo is a test data input; see gsm.datasim's needs-testdata.
+  published build recording the release commit. Falls back to published data
+  (mode 'none', with a warning) when no PR bundle will exist: closed PRs, or
+  events that don't start testdata-pr.yaml when no build of the head commit
+  exists. Doesn't check whether the repo is a test data input; see
+  gsm.datasim's needs-testdata.
 
 inputs:
   pr-number:
@@ -40,6 +43,7 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         REPO: ${{ github.repository }}
         EVENT: ${{ github.event_name }}
+        ACTION: ${{ github.event.action }}
         PR_NUMBER: ${{ inputs.pr-number }}
         PR_SHA: ${{ github.event.pull_request.head.sha }}
         PR_BASE: ${{ github.base_ref }}
@@ -47,17 +51,40 @@ runs:
         RELEASE_TARGET: ${{ github.event.release.target_commitish }}
       run: |
         mode=none sha="" branch=""
+        # Falls back to published test data when no PR bundle will exist.
+        no_bundle() {
+          echo "::warning::$1 Using published test data instead of a PR bundle."
+          echo "Test data: published (no PR bundle: $1)" >> "$GITHUB_STEP_SUMMARY"
+          mode=none
+        }
         if [ -n "$PR_NUMBER" ] && { [ "$EVENT" = pull_request ] || [ "$EVENT" = workflow_dispatch ]; }; then
           if ! [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
             echo "::error::pr-number must contain only digits."
             exit 1
           fi
+          state=OPEN
           if [ -z "$PR_SHA" ]; then
-            read -r PR_SHA PR_BASE < <(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName \
-              --jq '"\(.headRefOid) \(.baseRefName)"')
+            read -r PR_SHA PR_BASE state < <(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName,state \
+              --jq '"\(.headRefOid) \(.baseRefName) \(.state)"')
           fi
           # testdata-pr.yaml only builds bundles for PRs into dev/main.
           case "$PR_BASE" in dev|main) mode=pr sha=$PR_SHA ;; esac
+          if [ "$mode" = pr ] && [ "$state" != OPEN ]; then
+            # testdata-pr-cleanup.yaml deletes a PR's bundles when it closes.
+            no_bundle "PR #$PR_NUMBER is ${state,,}, so its bundles have been cleaned up."
+          elif [ "$mode" = pr ] && ! { [ "$EVENT" = pull_request ] &&
+            [[ "$ACTION" =~ ^(opened|synchronize|reopened)$ ]]; }; then
+            # These events also start testdata-pr.yaml. Others (edited, e.g.
+            # retargeting to dev/main; milestoned; manual runs) don't, so only
+            # wait if a build of this commit already exists. If the lookup
+            # fails (e.g. no testdata-pr.yaml), leave it to wait-for-bundle.
+            title="build-pr-bundle pr$PR_NUMBER $sha"
+            if found=$(TITLE="$title" gh run list -R "$REPO" -w testdata-pr.yaml -c "$sha" -L 20 \
+              --json displayTitle --jq 'any(.[]; .displayTitle == $ENV.TITLE)' 2>/dev/null) &&
+              [ "$found" = false ]; then
+              no_bundle "No testdata-pr run built ${sha:0:7} (e.g. the PR was retargeted to $PR_BASE without a new push; push a commit or close and reopen the PR to build one)."
+            fi
+          fi
         elif [ -n "$TAG" ] && { [ "$EVENT" = release ] || [ "$EVENT" = workflow_dispatch ]; }; then
           sha=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
           # Builds run at dev or main; releases normally come from main.
