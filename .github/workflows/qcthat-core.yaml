@@ -155,6 +155,100 @@ jobs:
       - name: Session info
         run: sessionInfo()
         shell: Rscript {0}
+      # Packages that feed the shared gsm test data (gsm.datasim's
+      # needs-testdata) run their tests against data built from this code:
+      # a PR's bundle from testdata-pr.yaml, or for a release the published
+      # build recording the release commit (dispatched here if needed).
+      - name: Resolve test data target
+        id: testdata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.base_ref }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_TARGET: ${{ github.event.release.target_commitish }}
+        run: |
+          mode=none sha="" branch=""
+          if [ -n "$PR_NUMBER" ] && { [ "$EVENT" = pull_request ] || [ "$EVENT" = workflow_dispatch ]; }; then
+            if [ -z "$PR_SHA" ]; then
+              read -r PR_SHA PR_BASE < <(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName                 --jq '"\(.headRefOid) \(.baseRefName)"')
+            fi
+            # testdata-pr.yaml only builds bundles for PRs into dev/main.
+            case "$PR_BASE" in dev|main) mode=pr sha=$PR_SHA ;; esac
+          elif [ -n "$TAG" ] && { [ "$EVENT" = release ] || [ "$EVENT" = workflow_dispatch ]; }; then
+            sha=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+            # Builds run at dev or main; releases normally come from main.
+            case "$RELEASE_TARGET" in dev|main) branch=$RELEASE_TARGET ;; *) branch=main ;; esac
+            mode=release
+          fi
+          echo "Test data mode: $mode${sha:+ ($sha)}"
+          {
+            echo "mode=$mode"
+            echo "sha=$sha"
+            echo "pr=$PR_NUMBER"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+      - name: Check whether this repo needs test data
+        id: needs
+        if: steps.testdata.outputs.mode != 'none'
+        uses: gilead-public/gsm.datasim/needs-testdata@actions
+      - name: Wait for PR test data bundle
+        if: steps.testdata.outputs.mode == 'pr' && steps.needs.outputs.needed == 'true'
+        uses: gilead-public/gsm.datasim/wait-for-bundle@actions
+        with:
+          token: ${{ steps.token.outputs.token }}
+          sha: ${{ steps.testdata.outputs.sha }}
+          pr: ${{ steps.testdata.outputs.pr }}
+      - name: Dispatch release test data build
+        if: steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PACKAGE: ${{ github.event.repository.name }}
+          SHA: ${{ steps.testdata.outputs.sha }}
+          BRANCH: ${{ steps.testdata.outputs.branch }}
+          TRIGGERED_BY: ${{ github.repository }}@${{ steps.testdata.outputs.sha }}
+          CALLER_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          DATASIM: Gilead-Public/gsm.datasim
+        run: |
+          # Usually the merge to the release branch already built this commit.
+          if curl -fsSL "https://raw.githubusercontent.com/$DATASIM/data-index/index.json?t=$(date +%s)" |
+            jq -e 'any(.builds[].packages[]; .package == $ENV.PACKAGE and .remote_sha == $ENV.SHA)' > /dev/null; then
+            echo "Test data for $TRIGGERED_BY is already published."
+            exit 0
+          fi
+          # Don't duplicate a build that's already queued or running.
+          active=$(TITLE="testdata-build $TRIGGERED_BY " gh run list -R "$DATASIM" -w testdata-build.yaml -b "$BRANCH" -L 100             --json displayTitle,status,url             --jq 'map(select((.displayTitle | startswith($ENV.TITLE)) and .status != "completed")) | first | select(.) | .url' || true)
+          if [ -n "$active" ]; then
+            echo "A test data build for $TRIGGERED_BY is already running: $active"
+            exit 0
+          fi
+          # Needs app credentials (actions: write on gsm.datasim). Without them,
+          # gsm.datasim's scheduled build covers the branch head, and the wait
+          # below times out if it doesn't arrive in time.
+          # force: a release can be cut from a commit that's no longer its
+          # branch head, which testdata-build would otherwise skip. Retry
+          # without it for gsm.datasim versions that lack the input.
+          if gh workflow run testdata-build.yaml -R "$DATASIM" --ref "$BRANCH"               -f triggered_by="$TRIGGERED_BY" -f caller_run="$CALLER_RUN" -f force=true ||
+            gh workflow run testdata-build.yaml -R "$DATASIM" --ref "$BRANCH"               -f triggered_by="$TRIGGERED_BY" -f caller_run="$CALLER_RUN"; then
+            echo "Dispatched testdata-build at $BRANCH for $TRIGGERED_BY." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Could not dispatch a test data build in $DATASIM (missing app credentials?); waiting for its scheduled build."
+          fi
+      - name: Wait for release test data
+        if: steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true'
+        uses: gilead-public/gsm.datasim/wait-for-index@actions
+        with:
+          token: ${{ steps.token.outputs.token }}
+          sha: ${{ steps.testdata.outputs.sha }}
+          # The build is dispatched above, not by testdata.yaml.
+          caller-workflow: ''
+          timeout: '2700'
+          download: 'true'
       - name: Generate Issue-Test Matrix
         uses: $/generate-itm
         with:
