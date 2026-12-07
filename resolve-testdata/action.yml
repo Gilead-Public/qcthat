@@ -1,0 +1,73 @@
+name: Resolve test data target
+description: >
+  Decides which gsm test data the reports should run against: a PR's bundle
+  (built by testdata-pr.yaml for PRs into dev/main) or, for a release, the
+  published build recording the release commit. Doesn't check whether the
+  repo is a test data input; see gsm.datasim's needs-testdata.
+
+inputs:
+  pr-number:
+    description: PR number (leave blank for none).
+    default: ${{ github.event.pull_request.number }}
+  tag:
+    description: Release tag (leave blank for none).
+    default: ${{ github.event.release.tag_name }}
+  token:
+    description: GitHub token.
+    default: ${{ github.token }}
+
+outputs:
+  mode:
+    description: "'pr', 'release', or 'none'."
+    value: ${{ steps.resolve.outputs.mode }}
+  sha:
+    description: The PR head commit or the release tag's commit.
+    value: ${{ steps.resolve.outputs.sha }}
+  pr:
+    description: The PR number (mode 'pr').
+    value: ${{ steps.resolve.outputs.pr }}
+  branch:
+    description: gsm.datasim branch to build a release at (mode 'release').
+    value: ${{ steps.resolve.outputs.branch }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve test data target
+      id: resolve
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        EVENT: ${{ github.event_name }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        PR_SHA: ${{ github.event.pull_request.head.sha }}
+        PR_BASE: ${{ github.base_ref }}
+        TAG: ${{ inputs.tag }}
+        RELEASE_TARGET: ${{ github.event.release.target_commitish }}
+      run: |
+        mode=none sha="" branch=""
+        if [ -n "$PR_NUMBER" ] && { [ "$EVENT" = pull_request ] || [ "$EVENT" = workflow_dispatch ]; }; then
+          if ! [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::pr-number must contain only digits."
+            exit 1
+          fi
+          if [ -z "$PR_SHA" ]; then
+            read -r PR_SHA PR_BASE < <(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName \
+              --jq '"\(.headRefOid) \(.baseRefName)"')
+          fi
+          # testdata-pr.yaml only builds bundles for PRs into dev/main.
+          case "$PR_BASE" in dev|main) mode=pr sha=$PR_SHA ;; esac
+        elif [ -n "$TAG" ] && { [ "$EVENT" = release ] || [ "$EVENT" = workflow_dispatch ]; }; then
+          sha=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+          # Builds run at dev or main; releases normally come from main.
+          case "$RELEASE_TARGET" in dev|main) branch=$RELEASE_TARGET ;; *) branch=main ;; esac
+          mode=release
+        fi
+        echo "Test data mode: $mode${sha:+ ($sha)}"
+        {
+          echo "mode=$mode"
+          echo "sha=$sha"
+          echo "pr=$PR_NUMBER"
+          echo "branch=$branch"
+        } >> "$GITHUB_OUTPUT"
