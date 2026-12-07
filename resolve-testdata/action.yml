@@ -62,10 +62,14 @@ runs:
             echo "::error::pr-number must contain only digits."
             exit 1
           fi
-          state=OPEN
+          # Always read the live state: a re-run of a PR event keeps the
+          # event's head SHA and base, but the PR may have closed since.
+          live=$(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName,state \
+            --jq '"\(.headRefOid) \(.baseRefName) \(.state)"')
+          read -r live_sha live_base state <<< "$live"
           if [ -z "$PR_SHA" ]; then
-            read -r PR_SHA PR_BASE state < <(gh pr view "$PR_NUMBER" -R "$REPO" --json headRefOid,baseRefName,state \
-              --jq '"\(.headRefOid) \(.baseRefName) \(.state)"')
+            PR_SHA=$live_sha
+            PR_BASE=$live_base
           fi
           # testdata-pr.yaml only builds bundles for PRs into dev/main.
           case "$PR_BASE" in dev|main) mode=pr sha=$PR_SHA ;; esac
