@@ -158,7 +158,9 @@ jobs:
         if: steps.testdata.outputs.skip != 'true'
         uses: gilead-public/gsm.utils/checkout@actions-v1
         with:
-          ref: ${{ steps.get-ref.outputs.ref }}
+          # For manual PR runs, the exact commit resolve-testdata picked, so
+          # the code matches its test data even if the branch moves.
+          ref: ${{ (github.event_name == 'workflow_dispatch' && steps.testdata.outputs.mode == 'pr' && steps.testdata.outputs.sha) || steps.get-ref.outputs.ref }}
       - name: Install R and dependencies
         if: steps.testdata.outputs.skip != 'true'
         uses: gilead-public/gsm.utils/install@actions-v1
