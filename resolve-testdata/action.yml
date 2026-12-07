@@ -2,11 +2,12 @@ name: Resolve test data target
 description: >
   Decides which gsm test data the reports should run against: a PR's bundle
   (built by testdata-pr.yaml for PRs into dev/main) or, for a release, the
-  published build recording the release commit. Falls back to published data
-  (mode 'none', with a warning) when no PR bundle will exist: closed PRs, or
-  events that don't start testdata-pr.yaml when no build of the head commit
-  exists. Doesn't check whether the repo is a test data input; see
-  gsm.datasim's needs-testdata.
+  published build recording the release commit. For a closed or merged PR,
+  outputs skip: true so the caller can stop without reporting (its bundles are
+  deleted on close). Falls back to published data (mode 'none', with a
+  warning) for events that don't start testdata-pr.yaml when no build of the
+  head commit exists. Doesn't check whether the repo is a test data input;
+  see gsm.datasim's needs-testdata.
 
 inputs:
   pr-number:
@@ -20,6 +21,9 @@ inputs:
     default: ${{ github.token }}
 
 outputs:
+  skip:
+    description: "'true' if the PR is closed or merged, so reports shouldn't run."
+    value: ${{ steps.resolve.outputs.skip }}
   mode:
     description: "'pr', 'release', or 'none'."
     value: ${{ steps.resolve.outputs.mode }}
@@ -50,7 +54,7 @@ runs:
         TAG: ${{ inputs.tag }}
         RELEASE_TARGET: ${{ github.event.release.target_commitish }}
       run: |
-        mode=none sha="" branch=""
+        mode=none sha="" branch="" skip=false
         # Falls back to published test data when no PR bundle will exist.
         no_bundle() {
           echo "::warning::$1 Using published test data instead of a PR bundle."
@@ -73,9 +77,12 @@ runs:
           fi
           # testdata-pr.yaml only builds bundles for PRs into dev/main.
           case "$PR_BASE" in dev|main) mode=pr sha=$PR_SHA ;; esac
-          if [ "$mode" = pr ] && [ "$state" != OPEN ]; then
-            # testdata-pr-cleanup.yaml deletes a PR's bundles when it closes.
-            no_bundle "PR #$PR_NUMBER is ${state,,}, so its bundles have been cleaned up."
+          if [ "$state" != OPEN ]; then
+            # Reports for a closed PR are stale, and testdata-pr-cleanup.yaml
+            # has deleted its bundles: stop without failing.
+            echo "::notice::PR #$PR_NUMBER is ${state,,}; skipping qcthat reports."
+            echo "Skipped: PR #$PR_NUMBER is ${state,,}." >> "$GITHUB_STEP_SUMMARY"
+            skip=true mode=none sha=""
           elif [ "$mode" = pr ] && ! { [ "$EVENT" = pull_request ] &&
             [[ "$ACTION" =~ ^(opened|synchronize|reopened)$ ]]; }; then
             # These events also start testdata-pr.yaml. Others (edited, e.g.
@@ -97,6 +104,7 @@ runs:
         fi
         echo "Test data mode: $mode${sha:+ ($sha)}"
         {
+          echo "skip=$skip"
           echo "mode=$mode"
           echo "sha=$sha"
           echo "pr=$PR_NUMBER"

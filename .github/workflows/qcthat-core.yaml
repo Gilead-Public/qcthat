@@ -134,27 +134,7 @@ jobs:
           fallback-token: ${{ secrets.token || github.token }}
       - name: Set GITHUB_PAT
         run: echo "GITHUB_PAT=${{ steps.token.outputs.token }}" >> $GITHUB_ENV
-      - name: Determine checkout ref
-        id: get-ref
-        if: github.event_name == 'workflow_dispatch'
-        uses: gilead-public/gsm.utils/determine-ref@actions-v1
-        with:
-          pr-number: ${{ inputs.pr-number }}
-          tag: ${{ inputs.tag }}
-          token: ${{ steps.token.outputs.token }}
-      - name: Check out repo
-        uses: gilead-public/gsm.utils/checkout@actions-v1
-        with:
-          ref: ${{ steps.get-ref.outputs.ref }}
-      - name: Install R and dependencies
-        uses: gilead-public/gsm.utils/install@actions-v1
-        with:
-          token: ${{ steps.token.outputs.token }}
-          extra-packages: gilead-public/qcthat${{ inputs.qcthat-ref }} local::.
-          use-public-rspm: true
-      - name: Session info
-        run: sessionInfo()
-        shell: Rscript {0}
+      # Runs before checkout and R setup so a closed PR stops cheaply.
       # Packages that feed the shared gsm test data (gsm.datasim's
       # needs-testdata) run their tests against data built from this code:
       # a PR's bundle from testdata-pr.yaml, or for a release the published
@@ -166,12 +146,36 @@ jobs:
           pr-number: ${{ github.event.pull_request.number || inputs.pr-number }}
           tag: ${{ github.event.release.tag_name || inputs.tag }}
           token: ${{ steps.token.outputs.token }}
+      - name: Determine checkout ref
+        id: get-ref
+        if: steps.testdata.outputs.skip != 'true' && (github.event_name == 'workflow_dispatch')
+        uses: gilead-public/gsm.utils/determine-ref@actions-v1
+        with:
+          pr-number: ${{ inputs.pr-number }}
+          tag: ${{ inputs.tag }}
+          token: ${{ steps.token.outputs.token }}
+      - name: Check out repo
+        if: steps.testdata.outputs.skip != 'true'
+        uses: gilead-public/gsm.utils/checkout@actions-v1
+        with:
+          ref: ${{ steps.get-ref.outputs.ref }}
+      - name: Install R and dependencies
+        if: steps.testdata.outputs.skip != 'true'
+        uses: gilead-public/gsm.utils/install@actions-v1
+        with:
+          token: ${{ steps.token.outputs.token }}
+          extra-packages: gilead-public/qcthat${{ inputs.qcthat-ref }} local::.
+          use-public-rspm: true
+      - name: Session info
+        if: steps.testdata.outputs.skip != 'true'
+        run: sessionInfo()
+        shell: Rscript {0}
       - name: Check whether this repo needs test data
         id: needs
-        if: steps.testdata.outputs.mode != 'none'
+        if: steps.testdata.outputs.skip != 'true' && (steps.testdata.outputs.mode != 'none')
         uses: gilead-public/gsm.datasim/needs-testdata@actions
       - name: Wait for PR test data bundle
-        if: steps.testdata.outputs.mode == 'pr' && steps.needs.outputs.needed == 'true'
+        if: steps.testdata.outputs.skip != 'true' && (steps.testdata.outputs.mode == 'pr' && steps.needs.outputs.needed == 'true')
         uses: gilead-public/gsm.datasim/wait-for-bundle@actions
         with:
           token: ${{ steps.token.outputs.token }}
@@ -182,7 +186,7 @@ jobs:
       # force: a release can be cut from a commit that's no longer its branch
       # head, which testdata-build would otherwise skip.
       - name: Dispatch release test data build
-        if: steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true'
+        if: steps.testdata.outputs.skip != 'true' && (steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true')
         uses: gilead-public/gsm.datasim/trigger-build@actions
         with:
           app-id: ${{ secrets.qcthat-app-id }}
@@ -193,7 +197,7 @@ jobs:
           sha: ${{ steps.testdata.outputs.sha }}
           force: 'true'
       - name: Wait for release test data
-        if: steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true'
+        if: steps.testdata.outputs.skip != 'true' && (steps.testdata.outputs.mode == 'release' && steps.needs.outputs.needed == 'true')
         uses: gilead-public/gsm.datasim/wait-for-index@actions
         with:
           token: ${{ steps.token.outputs.token }}
@@ -203,12 +207,13 @@ jobs:
           timeout: '2700'
           download: 'true'
       - name: Generate Issue-Test Matrix
+        if: steps.testdata.outputs.skip != 'true'
         uses: $/generate-itm
         with:
           token: ${{ steps.token.outputs.token }}
       - name: Update PR Reports
         if: >-
-          inputs.generate-pr-report && (
+          steps.testdata.outputs.skip != 'true' && inputs.generate-pr-report && (
             github.event_name == 'pull_request' ||
             (github.event_name == 'workflow_dispatch' && inputs.pr-number != '')
           )
@@ -225,7 +230,7 @@ jobs:
           uat-assignees: ${{ inputs.uat-assignees }}
       - name: Update Release Reports
         if: >-
-          inputs.generate-release-report && (
+          steps.testdata.outputs.skip != 'true' && inputs.generate-release-report && (
             github.event_name == 'release' || inputs.tag != ''
           )
         uses: $/release-report
@@ -239,7 +244,7 @@ jobs:
 
       - name: Flag failure for PR
         if: >-
-          (inputs.fail-for-test-failures || inputs.fail-for-missing-tests) && (
+          steps.testdata.outputs.skip != 'true' && (inputs.fail-for-test-failures || inputs.fail-for-missing-tests) && (
             github.event_name == 'pull_request' ||
             (github.event_name == 'workflow_dispatch' && inputs.pr-number != '')
           )
@@ -253,7 +258,7 @@ jobs:
 
       - name: Flag failure for completed
         if: >-
-          inputs.fail-for-test-failures && (
+          steps.testdata.outputs.skip != 'true' && inputs.fail-for-test-failures && (
             github.event_name == 'pull_request' ||
             github.event_name == 'release' ||
             (github.event_name == 'workflow_dispatch' && inputs.issue-number == '')
